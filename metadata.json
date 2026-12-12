@@ -1,0 +1,8 @@
+{
+  "name": "Campus Care",
+  "description": "Smart Campus Observation & Complaint Management System for JAIN (Deemed-to-be University), Faculty of Engineering and Technology, B.Tech CSE (CTIS) 2026–27.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
