@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
+  Clock,
+  Compass,
   Edit3,
+  FileText,
   LayoutList,
-  LogOut,
   MapPin,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
 import { COMPLAINT_STATUSES, OBSERVATION_CATEGORIES } from '../data/seedData.ts';
@@ -29,17 +33,19 @@ import type {
   UserProfile,
 } from '../types.ts';
 import { formatDateTime, ObservationIcon, StatusIndicator } from './Icons.tsx';
+import { Modal } from './ui/Modal.tsx';
+import { CardListSkeleton, StatsRowSkeleton } from './ui/Skeleton.tsx';
+import { StatCard } from './ui/StatCard.tsx';
 
 interface AdminDashboardProps {
   user: UserProfile | null;
   observations: CampusObservation[];
   onAuthSuccess: (user: UserProfile) => void;
-  onLogout: () => void;
   onNotify: (type: 'success' | 'error', message: string) => void;
   onDataChanged: () => void;
 }
 
-type AdminTab = 'complaints' | 'observations';
+type AdminTab = 'overview' | 'complaints' | 'observations';
 
 const ICON_OPTIONS: { value: ObservationIconKey; label: string }[] = [
   { value: 'droplets', label: 'Water / Plumbing' },
@@ -59,7 +65,6 @@ export function AdminDashboard({
   user,
   observations,
   onAuthSuccess,
-  onLogout,
   onNotify,
   onDataChanged,
 }: AdminDashboardProps) {
@@ -68,13 +73,15 @@ export function AdminDashboard({
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('complaints');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loadingComplaints, setLoadingComplaints] = useState(false);
 
   // Complaint filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ComplaintStatus | 'All'>('All');
+  const [statusFilter, setStatusFilter] = useState<ComplaintStatus | 'All'>(
+    'All',
+  );
   const [categoryFilter, setCategoryFilter] = useState<
     ObservationCategory | 'All'
   >('All');
@@ -131,7 +138,7 @@ export function AdminDashboard({
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, user?.id]);
+  }, [isAdmin, user?.id, onNotify]);
 
   const filteredComplaints = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -149,6 +156,15 @@ export function AdminDashboard({
       return matchStatus && matchCategory && matchQuery;
     });
   }, [complaints, searchQuery, statusFilter, categoryFilter]);
+
+  const categoryBreakdown = useMemo(() => {
+    const counts = OBSERVATION_CATEGORIES.map((cat) => ({
+      category: cat,
+      count: complaints.filter((c) => c.category === cat).length,
+    }));
+    const maxCount = Math.max(1, ...counts.map((c) => c.count));
+    return { counts, maxCount };
+  }, [complaints]);
 
   const handleAdminLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -312,54 +328,51 @@ export function AdminDashboard({
 
   if (!isAdmin) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-5 bg-[#0B1F3A] text-white p-8 flex flex-col justify-between">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden grid grid-cols-1 md:grid-cols-12">
+          <div className="md:col-span-5 bg-[#0B1F3A] text-white p-7 flex flex-col justify-between">
             <div>
               <p className="text-xs font-semibold text-sky-300">
                 Administration Portal
               </p>
-              <h1 className="mt-2 font-display text-2xl font-bold">
+              <h1 className="mt-2 font-display text-xl font-bold">
                 Campus Operations Desk
               </h1>
-              <p className="mt-3 text-sm text-slate-200 leading-relaxed">
+              <p className="mt-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
                 Authorized campus administrators can review all submitted
                 student complaints, inspect attached photos, update status
                 stages, post responses, and manage campus observations.
               </p>
               {user?.role === 'student' && (
-                <div className="mt-5 p-3.5 rounded-xl bg-amber-950/60 border border-amber-400/30 text-xs text-amber-100">
+                <div className="mt-5 p-3 rounded-md bg-amber-950/60 border border-amber-400/30 text-xs text-amber-100">
                   You are currently signed in as a Student. Use an administrator
                   account to access the Admin Dashboard.
                 </div>
               )}
             </div>
 
-            <div className="mt-8 pt-6 border-t border-white/15 space-y-3">
+            <div className="mt-8 pt-5 border-t border-white/15 space-y-2.5">
               <p className="text-xs font-semibold text-sky-200">
-                Demo Administrator Credentials
+                Demo Administrator Account
               </p>
               <button
                 type="button"
                 disabled={authLoading}
                 onClick={handleDemoAdminLogin}
-                className="w-full text-left p-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 transition-colors"
+                className="w-full text-left p-3 rounded-md bg-white/10 hover:bg-white/15 border border-white/15 transition-colors"
               >
                 <p className="text-xs font-semibold text-white">
-                  Dr. Rajesh Kulkarni · Campus Admin
+                  Shiva · Campus Operations Desk
                 </p>
-                <p className="text-xs text-sky-200 font-mono mt-0.5">
-                  admin@jainuniversity.ac.in
-                </p>
-                <p className="text-[11px] text-slate-300 mt-1">
-                  Click to sign in with demo admin credentials
+                <p className="text-[11px] text-sky-200 mt-0.5">
+                  Click for instant demo sign-in
                 </p>
               </button>
             </div>
           </div>
 
-          <div className="md:col-span-7 p-8">
-            <h2 className="font-display text-xl font-bold text-[#0B1F3A] mb-1">
+          <div className="md:col-span-7 p-6 sm:p-8">
+            <h2 className="font-display text-lg font-bold text-[#0B1F3A] mb-1">
               Administrator Sign In
             </h2>
             <p className="text-xs text-slate-500 mb-6">
@@ -369,7 +382,7 @@ export function AdminDashboard({
             {authError && (
               <div
                 role="alert"
-                className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800"
+                className="mb-4 p-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-800"
               >
                 {authError}
               </div>
@@ -390,7 +403,7 @@ export function AdminDashboard({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@jainuniversity.ac.in"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-10 px-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -408,14 +421,14 @@ export function AdminDashboard({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password (demo: admin123)"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-10 px-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+                className="w-full h-10 px-4 text-sm font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 disabled:opacity-60 rounded-md transition-colors"
               >
                 {authLoading ? 'Signing in...' : 'Sign In to Admin Dashboard'}
               </button>
@@ -434,121 +447,277 @@ export function AdminDashboard({
     (c) => c.status === 'In Progress',
   ).length;
   const resolvedCount = complaints.filter((c) => c.status === 'Resolved').length;
+  const pendingQueue = complaints.filter(
+    (c) => c.status === 'Submitted' || c.status === 'Under Review',
+  );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Header */}
-      <div className="bg-[#0B1F3A] text-white rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs text-sky-200">
-            <ShieldCheck className="w-4 h-4 text-sky-300" />
-            <span>Administrator Dashboard</span>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <ShieldCheck className="w-4 h-4 text-blue-700" />
+            <span className="font-semibold text-blue-700">
+              Administrator Operations
+            </span>
             <span aria-hidden="true">·</span>
             <span>{user.department}</span>
           </div>
-          <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold">
-            {user.name}
+          <h1 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-[#0B1F3A]">
+            Operations Console · {user.name}
           </h1>
-          <p className="mt-1 text-xs text-slate-300">
-            Review student complaints, assign resolution statuses, respond to
-            students, and maintain campus observations.
+          <p className="mt-1 text-xs sm:text-sm text-slate-600">
+            Triage student complaints, update resolution statuses, publish
+            official responses, and maintain the campus observation registry.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 rounded-lg transition-colors self-start md:self-auto shrink-0"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('complaints')}
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 rounded-md transition-colors"
+          >
+            <LayoutList className="w-3.5 h-3.5" />
+            <span>Triage Queue ({openReviewCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('observations');
+              openNewObservationForm();
+            }}
+            className="cc-btn h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-md"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Campus Issue</span>
+          </button>
+        </div>
       </div>
 
-      {/* Overview KPI Strip */}
-      <div className="bg-white border border-slate-200 rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">Total Complaints</p>
-          <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-[#0B1F3A]">
-            {totalComplaints}
-          </p>
+      {/* Overview KPIs */}
+      {loadingComplaints ? (
+        <StatsRowSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Total Complaints"
+            value={totalComplaints}
+            hint="All student submissions"
+            icon={FileText}
+            tone="neutral"
+          />
+          <StatCard
+            label="Pending Review"
+            value={openReviewCount}
+            hint="Submitted or under review"
+            icon={Clock}
+            tone="amber"
+          />
+          <StatCard
+            label="In Progress"
+            value={inProgressCount}
+            hint="Active maintenance work"
+            icon={Wrench}
+            tone="sky"
+          />
+          <StatCard
+            label="Resolved"
+            value={resolvedCount}
+            hint="Completed & verified"
+            icon={CheckCircle2}
+            tone="emerald"
+          />
         </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">
-            Submitted / Under Review
-          </p>
-          <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-amber-700">
-            {openReviewCount}
-          </p>
-        </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">In Progress</p>
-          <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-blue-700">
-            {inProgressCount}
-          </p>
-        </div>
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-500">
-            Resolved Complaints
-          </p>
-          <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-emerald-700">
-            {resolvedCount}
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('overview')}
+          className={`h-9 inline-flex items-center gap-2 px-3.5 text-xs sm:text-sm font-medium rounded-md transition-colors ${
+            activeTab === 'overview'
+              ? 'bg-[#0B1F3A] text-white'
+              : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          <span>Operational Overview</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('complaints')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+          className={`h-9 inline-flex items-center gap-2 px-3.5 text-xs sm:text-sm font-medium rounded-md transition-colors ${
             activeTab === 'complaints'
               ? 'bg-[#0B1F3A] text-white'
-              : 'bg-white text-slate-600 border border-slate-200 hover:text-[#0B1F3A]'
+              : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
           }`}
         >
-          <LayoutList className="w-4 h-4" />
-          <span>Manage Complaints ({totalComplaints})</span>
+          <LayoutList className="w-3.5 h-3.5" />
+          <span>Complaint Management ({totalComplaints})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('observations')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+          className={`cc-btn h-9 inline-flex items-center gap-2 px-3.5 text-xs sm:text-sm font-medium rounded-md ${
             activeTab === 'observations'
               ? 'bg-[#0B1F3A] text-white'
-              : 'bg-white text-slate-600 border border-slate-200 hover:text-[#0B1F3A]'
+              : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
           }`}
         >
-          <span>Manage Campus Observations ({observations.length})</span>
+          <Compass className="w-3.5 h-3.5" />
+          <span>Issue Management ({observations.length})</span>
         </button>
       </div>
 
-      {/* Tab 1: Manage Complaints */}
+      {/* TAB 1: Operational Overview */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Pending Issues Requiring Action */}
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-slate-900">
+                  Pending Issues &amp; Recent Submissions
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Complaints awaiting initial review or assignment
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('complaints')}
+                className="text-xs font-semibold text-blue-700 hover:text-blue-900"
+              >
+                Open Queue
+              </button>
+            </div>
+
+            {loadingComplaints ? (
+              <div className="p-5">
+                <CardListSkeleton rows={3} />
+              </div>
+            ) : pendingQueue.length === 0 ? (
+              <div className="p-8 text-center">
+                <p className="text-sm font-semibold text-slate-900">
+                  All complaints are triaged
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  No complaints are currently waiting in Submitted or Under
+                  Review status.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {pendingQueue.slice(0, 6).map((c) => (
+                  <div
+                    key={c.id}
+                    className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span className="font-mono font-semibold text-blue-700">
+                          {c.referenceCode}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{c.studentName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">{c.studentUsn}</span>
+                      </div>
+                      <p className="mt-0.5 text-sm font-medium text-slate-900 truncate">
+                        {c.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 truncate">
+                        {c.category} · {c.location}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <StatusIndicator status={c.status} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          selectComplaintForReview(c);
+                          setActiveTab('complaints');
+                        }}
+                        className="h-8 px-3 text-xs font-semibold text-[#0B1F3A] bg-slate-100 hover:bg-blue-50 hover:text-blue-700 rounded-md transition-colors"
+                      >
+                        Review
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Category Distribution Visualization */}
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-slate-900">
+                Complaints by Category
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Live distribution across campus operational areas
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {categoryBreakdown.counts.map((item) => {
+                const pct = Math.round(
+                  (item.count / categoryBreakdown.maxCount) * 100,
+                );
+                return (
+                  <div key={item.category} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">
+                        {item.category}
+                      </span>
+                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        {item.count}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0B1F3A] transition-all duration-300"
+                        style={{ width: `${item.count === 0 ? 0 : Math.max(8, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: Manage Complaints */}
       {activeTab === 'complaints' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Search & Filters */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by Ref ID, student name, USN, title, or location..."
-                className="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full h-9 pl-9 pr-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) =>
                   setStatusFilter(e.target.value as ComplaintStatus | 'All')
                 }
-                className="px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="All">All Statuses</option>
                 {COMPLAINT_STATUSES.map((st) => (
@@ -566,7 +735,7 @@ export function AdminDashboard({
                     e.target.value as ObservationCategory | 'All',
                   )
                 }
-                className="px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="All">All Categories</option>
                 {OBSERVATION_CATEGORIES.map((cat) => (
@@ -579,12 +748,10 @@ export function AdminDashboard({
           </div>
 
           {loadingComplaints ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-              Loading submitted complaints...
-            </div>
+            <CardListSkeleton rows={4} />
           ) : filteredComplaints.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-              <p className="font-display text-lg font-semibold text-[#0B1F3A]">
+            <div className="bg-white border border-slate-200 rounded-lg p-10 text-center">
+              <p className="font-display text-base font-semibold text-slate-900">
                 No complaints match your search or filter
               </p>
               <button
@@ -594,15 +761,15 @@ export function AdminDashboard({
                   setStatusFilter('All');
                   setCategoryFilter('All');
                 }}
-                className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#0B1F3A] rounded-lg"
+                className="mt-4 h-9 px-4 text-xs font-semibold text-white bg-[#0B1F3A] rounded-md"
               >
                 Reset Filters
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Left List */}
-              <div className="lg:col-span-7 space-y-3">
+              <div className="lg:col-span-7 space-y-2.5">
                 {filteredComplaints.map((c) => {
                   const isSelected = selectedComplaint?.id === c.id;
                   return (
@@ -610,10 +777,10 @@ export function AdminDashboard({
                       key={c.id}
                       type="button"
                       onClick={() => selectComplaintForReview(c)}
-                      className={`w-full text-left p-5 rounded-2xl border transition-colors ${
+                      className={`w-full text-left p-4 rounded-lg border transition-colors ${
                         isSelected
-                          ? 'bg-blue-50/70 border-blue-600'
-                          : 'bg-white border-slate-200 hover:border-blue-300'
+                          ? 'bg-blue-50/60 border-blue-600 ring-1 ring-blue-600'
+                          : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -629,19 +796,19 @@ export function AdminDashboard({
                               {c.studentName} ({c.studentUsn})
                             </span>
                           </div>
-                          <h3 className="mt-1 font-display text-base font-bold text-[#0B1F3A]">
+                          <h3 className="mt-1 font-display text-sm font-semibold text-slate-900">
                             {c.title}
                           </h3>
                         </div>
                         <StatusIndicator status={c.status} />
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-slate-400" />
                           {c.location}
                         </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="font-mono tabular-nums text-[11px]">
                           {formatDateTime(c.createdAt)}
                         </span>
                       </div>
@@ -651,11 +818,11 @@ export function AdminDashboard({
               </div>
 
               {/* Right Review & Response Drawer */}
-              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 lg:sticky lg:top-24">
+              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 lg:sticky lg:top-20">
                 {selectedComplaint ? (
                   <form
                     onSubmit={handleSaveComplaintUpdate}
-                    className="space-y-5"
+                    className="space-y-4"
                   >
                     <div className="pb-4 border-b border-slate-100">
                       <div className="flex items-center justify-between gap-2">
@@ -664,17 +831,17 @@ export function AdminDashboard({
                         </span>
                         <StatusIndicator status={selectedComplaint.status} />
                       </div>
-                      <h2 className="mt-2 font-display text-lg font-bold text-[#0B1F3A]">
+                      <h2 className="mt-1.5 font-display text-base font-semibold text-slate-900">
                         {selectedComplaint.title}
                       </h2>
                       <p className="mt-1 text-xs text-slate-500">
-                        Submitted by {selectedComplaint.studentName} (
+                        {selectedComplaint.studentName} (
                         {selectedComplaint.studentUsn}) ·{' '}
                         {selectedComplaint.studentEmail}
                       </p>
                     </div>
 
-                    <div className="space-y-2 text-sm text-slate-700">
+                    <div className="space-y-1.5 text-xs sm:text-sm text-slate-700">
                       <p className="text-xs font-semibold text-slate-500">
                         Location: {selectedComplaint.location}
                       </p>
@@ -685,7 +852,7 @@ export function AdminDashboard({
 
                     {selectedComplaint.imageData && (
                       <div>
-                        <p className="text-xs font-semibold text-slate-700 mb-2">
+                        <p className="text-xs font-semibold text-slate-700 mb-1.5">
                           Uploaded Evidence Image
                         </p>
                         <button
@@ -693,12 +860,12 @@ export function AdminDashboard({
                           onClick={() =>
                             setPreviewImage(selectedComplaint.imageData!)
                           }
-                          className="block w-full rounded-xl overflow-hidden border border-slate-200 hover:opacity-95 transition-opacity"
+                          className="block w-full rounded-md overflow-hidden border border-slate-200 hover:opacity-95 transition-opacity"
                         >
                           <img
                             src={selectedComplaint.imageData}
                             alt="Student complaint attachment"
-                            className="w-full max-h-52 object-cover"
+                            className="w-full max-h-48 object-cover"
                           />
                         </button>
                       </div>
@@ -717,7 +884,7 @@ export function AdminDashboard({
                         onChange={(e) =>
                           setEditStatus(e.target.value as ComplaintStatus)
                         }
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                       >
                         {COMPLAINT_STATUSES.map((st) => (
                           <option key={st} value={st}>
@@ -740,18 +907,20 @@ export function AdminDashboard({
                         value={editResponse}
                         onChange={(e) => setEditResponse(e.target.value)}
                         placeholder="Enter inspection findings, maintenance schedule, or resolution confirmation..."
-                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full p-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={savingComplaint}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 disabled:opacity-60 rounded-xl transition-colors"
+                      className="w-full h-10 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 disabled:opacity-60 rounded-md transition-colors"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>
-                        {savingComplaint ? 'Saving...' : 'Save Status & Response'}
+                        {savingComplaint
+                          ? 'Saving...'
+                          : 'Save Status & Response'}
                       </span>
                     </button>
                   </form>
@@ -767,36 +936,36 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* Tab 2: Manage Campus Observations */}
+      {/* TAB 3: Manage Campus Observations */}
       {activeTab === 'observations' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-xl font-bold text-[#0B1F3A]">
-                Campus Observations Registry
+              <h2 className="font-display text-lg font-bold text-[#0B1F3A]">
+                Campus Issue Registry
               </h2>
-              <p className="text-sm text-slate-600">
-                Add new observations or refine descriptions and suggested
-                improvements shown on the public portal.
+              <p className="text-xs sm:text-sm text-slate-600">
+                Add new campus issues or refine descriptions and suggested
+                improvements shown on the public directory.
               </p>
             </div>
             <button
               type="button"
               onClick={openNewObservationForm}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 rounded-xl transition-colors self-start sm:self-auto shrink-0"
+              className="cc-btn h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 rounded-md self-start sm:self-auto shrink-0"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Campus Observation</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Campus Issue</span>
             </button>
           </div>
 
           {obsFormOpen && (
             <form
               onSubmit={handleSaveObservation}
-              className="bg-white border border-blue-200 rounded-2xl p-6 space-y-4"
+              className="bg-white border border-blue-200 rounded-lg p-5 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-[#0B1F3A]">
+                <h3 className="font-display text-base font-bold text-[#0B1F3A]">
                   {editingObs
                     ? `Edit Observation #${editingObs.number}`
                     : 'Add New Campus Observation'}
@@ -807,7 +976,7 @@ export function AdminDashboard({
                   className="text-slate-400 hover:text-slate-700 p-1"
                   aria-label="Close observation form"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -822,7 +991,7 @@ export function AdminDashboard({
                     value={obsTitle}
                     onChange={(e) => setObsTitle(e.target.value)}
                     placeholder="e.g., Drinking Water Cooler Maintenance"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-9 px-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
                 <div>
@@ -834,7 +1003,7 @@ export function AdminDashboard({
                     onChange={(e) =>
                       setObsCategory(e.target.value as ObservationCategory)
                     }
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-9 px-3 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {OBSERVATION_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -852,7 +1021,7 @@ export function AdminDashboard({
                     onChange={(e) =>
                       setObsIcon(e.target.value as ObservationIconKey)
                     }
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full h-9 px-3 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {ICON_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -872,7 +1041,7 @@ export function AdminDashboard({
                   value={obsLocation}
                   onChange={(e) => setObsLocation(e.target.value)}
                   placeholder="e.g., First Floor Academic Corridor"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full h-9 px-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
 
@@ -886,7 +1055,7 @@ export function AdminDashboard({
                     required
                     value={obsDescription}
                     onChange={(e) => setObsDescription(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full p-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
                 <div>
@@ -898,23 +1067,23 @@ export function AdminDashboard({
                     required
                     value={obsSuggestion}
                     onChange={(e) => setObsSuggestion(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full p-3 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setObsFormOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                  className="h-9 px-4 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingObs}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 rounded-lg"
+                  className="h-9 px-4 text-xs font-semibold text-white bg-[#0B1F3A] hover:bg-blue-700 rounded-md"
                 >
                   {savingObs
                     ? 'Saving...'
@@ -926,18 +1095,18 @@ export function AdminDashboard({
             </form>
           )}
 
-          <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-200">
+          <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
             {observations.map((obs) => (
               <div
                 key={obs.id}
-                className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/60 transition-colors"
               >
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
-                    <ObservationIcon icon={obs.icon} className="w-5 h-5" />
+                <div className="flex items-start gap-3.5">
+                  <div className="w-9 h-9 rounded-md bg-slate-100 border border-slate-200 text-[#0B1F3A] flex items-center justify-center shrink-0 mt-0.5">
+                    <ObservationIcon icon={obs.icon} className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
                       <span className="font-mono font-semibold text-blue-700">
                         #{String(obs.number).padStart(2, '0')}
                       </span>
@@ -946,7 +1115,7 @@ export function AdminDashboard({
                       <span aria-hidden="true">·</span>
                       <span>{obs.locationHint}</span>
                     </div>
-                    <h3 className="font-display text-base font-bold text-[#0B1F3A] mt-0.5">
+                    <h3 className="font-display text-sm font-semibold text-slate-900 mt-0.5">
                       {obs.title}
                     </h3>
                     <p className="text-xs text-slate-600 mt-1 max-w-2xl">
@@ -959,7 +1128,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => openEditObservationForm(obs)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] bg-slate-100 hover:bg-blue-50 rounded-lg transition-colors"
+                    className="h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -970,14 +1139,14 @@ export function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => handleDeleteObservation(obs.id)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg"
+                        className="h-8 px-3 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md"
                       >
                         Confirm
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg"
+                        className="h-8 px-2.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-md"
                       >
                         Cancel
                       </button>
@@ -986,7 +1155,7 @@ export function AdminDashboard({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(obs.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete</span>
@@ -999,34 +1168,22 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* Full Image Preview Modal */}
-      {previewImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
-          onClick={() => setPreviewImage(null)}
-        >
-          <div
-            className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setPreviewImage(null)}
-              aria-label="Close photo preview"
-              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-slate-900"
-            >
-              <X className="w-4 h-4" />
-            </button>
+      <Modal
+        open={Boolean(previewImage)}
+        onClose={() => setPreviewImage(null)}
+        title="Complaint Evidence Photo"
+        maxWidthClass="max-w-2xl"
+      >
+        {previewImage && (
+          <div className="p-4 bg-slate-50">
             <img
               src={previewImage}
               alt="Full complaint evidence"
-              className="w-full max-h-[75vh] object-contain bg-slate-100"
+              className="w-full max-h-[75vh] object-contain rounded-md"
             />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

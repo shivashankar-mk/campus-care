@@ -3,13 +3,8 @@ import { Menu, X } from 'lucide-react';
 import { CampusCareLogo } from './Icons.tsx';
 import type { UserProfile } from '../types.ts';
 
-export type PageView =
-  | 'home'
-  | 'observations'
-  | 'track'
-  | 'student'
-  | 'admin'
-  | 'about';
+import type { PageView } from './AppShell.tsx';
+export type { PageView };
 
 interface NavbarProps {
   currentPage: PageView;
