@@ -34,10 +34,22 @@ interface AuthenticatedRequest extends Request {
 }
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.CAMPUS_CARE_DATA_DIR?.trim()
+  ? path.resolve(process.env.CAMPUS_CARE_DATA_DIR.trim())
+  : path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'campus-care-db.json');
-const TOKEN_SECRET =
-  process.env.CAMPUS_CARE_SECRET || 'campus-care-jain-fet-ctis-2026-demo-secret';
+
+const DEMO_FALLBACK_SECRET = 'campus-care-jain-fet-ctis-2026-demo-secret';
+const configuredSecret = process.env.CAMPUS_CARE_SECRET?.trim();
+if (
+  process.env.NODE_ENV === 'production' &&
+  (!configuredSecret || configuredSecret === DEMO_FALLBACK_SECRET)
+) {
+  throw new Error(
+    'CAMPUS_CARE_SECRET environment variable must be set to a non-default secret in production.',
+  );
+}
+const TOKEN_SECRET = configuredSecret || DEMO_FALLBACK_SECRET;
 
 function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex');
@@ -111,8 +123,8 @@ function createInitialDatabase(): DatabaseSchema {
       createdAt: now,
     },
     {
-      id: 'adm-rajesh',
-      name: 'Dr. Rajesh Kulkarni',
+      id: 'adm-shiva',
+      name: 'Shiva',
       email: 'admin@jainuniversity.ac.in',
       role: 'admin',
       department: 'Campus Operations & Facility Desk',
@@ -654,6 +666,10 @@ async function startServer() {
       res.json({ complaint: updated });
     },
   );
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
 
   // Vite dev middleware or static production build
   if (process.env.NODE_ENV !== 'production') {

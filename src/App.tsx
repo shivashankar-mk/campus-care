@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { AboutPage } from './components/AboutPage.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
+import { AppShell, type PageView } from './components/AppShell.tsx';
 import { ComplaintTrackingPage } from './components/ComplaintTrackingPage.tsx';
 import { HomePage } from './components/HomePage.tsx';
-import { CampusCareLogo } from './components/Icons.tsx';
-import { Navbar, type PageView } from './components/Navbar.tsx';
 import { ObservationsSection } from './components/ObservationsSection.tsx';
 import { StudentDashboard } from './components/StudentDashboard.tsx';
 import { ToastContainer, type ToastMessage } from './components/Toast.tsx';
@@ -32,6 +31,7 @@ export default function App() {
   });
   const [prefilledObservation, setPrefilledObservation] =
     useState<CampusObservation | null>(null);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const notify = useCallback((type: 'success' | 'error', message: string) => {
@@ -66,185 +66,108 @@ export default function App() {
     });
   }, [refreshPublicData]);
 
-  const navigate = (page: PageView) => {
+  const navigate = useCallback((page: PageView) => {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleReportProblem = () => {
+  const handleReportProblem = useCallback(() => {
     setPrefilledObservation(null);
-    navigate('student');
-  };
+    navigate('report');
+  }, [navigate]);
 
-  const handleReportObservation = (obs: CampusObservation) => {
-    setPrefilledObservation(obs);
-    navigate('student');
-  };
+  const handleReportObservation = useCallback(
+    (obs: CampusObservation) => {
+      setPrefilledObservation(obs);
+      navigate('report');
+    },
+    [navigate],
+  );
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setStoredToken(null);
     setUser(null);
     notify('success', 'You have been signed out.');
-  };
+  }, [notify]);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-        <Navbar currentPage={currentPage} onNavigate={navigate} user={user} />
+      <AppShell
+        currentPage={currentPage}
+        onNavigate={navigate}
+        user={user}
+        observations={observations}
+        onNotify={notify}
+        onLogout={handleLogout}
+        globalSearchQuery={globalSearchQuery}
+        onGlobalSearch={setGlobalSearchQuery}
+      >
+        <motion.div
+          key={currentPage === 'report' ? 'student' : currentPage}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {currentPage === 'home' && (
+            <HomePage
+              stats={stats}
+              observations={observations}
+              onNavigate={navigate}
+              onReportProblem={handleReportProblem}
+              onReportObservation={handleReportObservation}
+            />
+          )}
 
-        <main className="flex-1">
-          <motion.div
-            key={currentPage}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {currentPage === 'home' && (
-              <HomePage
-                stats={stats}
-                observations={observations}
-                onNavigate={navigate}
-                onReportProblem={handleReportProblem}
-                onReportObservation={handleReportObservation}
-              />
-            )}
+          {currentPage === 'observations' && (
+            <ObservationsSection
+              observations={observations}
+              onReportObservation={handleReportObservation}
+              initialSearchQuery={globalSearchQuery}
+              title="Issue Directory"
+              subtitle="Explore campus issues across infrastructure, Wi-Fi, transport, safety, and student amenities. Select any item to inspect issue details or report a problem."
+            />
+          )}
 
-            {currentPage === 'observations' && (
-              <ObservationsSection
-                observations={observations}
-                onReportObservation={handleReportObservation}
-                title="All Campus Observations"
-                subtitle="Browse documented observations across infrastructure, Wi-Fi, transport, safety, and student amenities. Select any item to file a detailed complaint."
-              />
-            )}
+          {currentPage === 'track' && (
+            <ComplaintTrackingPage
+              user={user}
+              onNavigate={navigate}
+              onNotify={notify}
+            />
+          )}
 
-            {currentPage === 'track' && (
-              <ComplaintTrackingPage
-                user={user}
-                onNavigate={navigate}
-                onNotify={notify}
-              />
-            )}
+          {(currentPage === 'student' || currentPage === 'report') && (
+            <StudentDashboard
+              user={user}
+              observations={observations}
+              prefilledObservation={prefilledObservation}
+              mode={currentPage === 'report' ? 'report' : 'dashboard'}
+              onClearPrefill={() => setPrefilledObservation(null)}
+              onAuthSuccess={(loggedInUser) => setUser(loggedInUser)}
+              onNotify={notify}
+              onComplaintsChanged={refreshPublicData}
+              onSelectObservationToReport={(obs) =>
+                setPrefilledObservation(obs)
+              }
+              onNavigate={navigate}
+            />
+          )}
 
-            {currentPage === 'student' && (
-              <StudentDashboard
-                user={user}
-                observations={observations}
-                prefilledObservation={prefilledObservation}
-                onClearPrefill={() => setPrefilledObservation(null)}
-                onAuthSuccess={(loggedInUser) => setUser(loggedInUser)}
-                onLogout={handleLogout}
-                onNotify={notify}
-                onComplaintsChanged={refreshPublicData}
-                onSelectObservationToReport={(obs) =>
-                  setPrefilledObservation(obs)
-                }
-              />
-            )}
+          {currentPage === 'admin' && (
+            <AdminDashboard
+              user={user}
+              observations={observations}
+              onAuthSuccess={(loggedInUser) => setUser(loggedInUser)}
+              onNotify={notify}
+              onDataChanged={refreshPublicData}
+            />
+          )}
 
-            {currentPage === 'admin' && (
-              <AdminDashboard
-                user={user}
-                observations={observations}
-                onAuthSuccess={(loggedInUser) => setUser(loggedInUser)}
-                onLogout={handleLogout}
-                onNotify={notify}
-                onDataChanged={refreshPublicData}
-              />
-            )}
+          {currentPage === 'about' && <AboutPage onNavigate={navigate} />}
+        </motion.div>
+      </AppShell>
 
-            {currentPage === 'about' && <AboutPage onNavigate={navigate} />}
-          </motion.div>
-        </main>
-
-        {/* Quiet Academic Footer */}
-        <footer className="bg-[#0B1F3A] text-slate-300 border-t border-blue-950 mt-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
-              <div className="md:col-span-6 space-y-2.5">
-                <div className="flex items-center gap-2.5">
-                  <CampusCareLogo className="w-7 h-7 shrink-0" />
-                  <span className="font-display text-base font-bold text-white">
-                    Campus Care
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed max-w-md">
-                  Smart Campus Observation &amp; Complaint Management System ·
-                  JAIN (Deemed-to-be University), Faculty of Engineering and
-                  Technology · B.Tech CSE (CTIS), Academic Year 2026–27.
-                </p>
-              </div>
-
-              <div className="md:col-span-3 space-y-2">
-                <p className="text-xs font-semibold text-white">Navigation</p>
-                <div className="flex flex-col items-start gap-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => navigate('home')}
-                    className="hover:text-white transition-colors"
-                  >
-                    Home
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('observations')}
-                    className="hover:text-white transition-colors"
-                  >
-                    Campus Observations
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('track')}
-                    className="hover:text-white transition-colors"
-                  >
-                    Complaint Tracking
-                  </button>
-                </div>
-              </div>
-
-              <div className="md:col-span-3 space-y-2">
-                <p className="text-xs font-semibold text-white">Portals</p>
-                <div className="flex flex-col items-start gap-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => navigate('student')}
-                    className="hover:text-white transition-colors"
-                  >
-                    Student Dashboard
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('admin')}
-                    className="hover:text-white transition-colors"
-                  >
-                    Administrator Dashboard
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('about')}
-                    className="hover:text-white transition-colors"
-                  >
-                    About &amp; Setup Guide
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400">
-              <p>
-                Demonstration Academic Project · Saved locally for campus
-                evaluation; complaints are not sent to official college
-                administrators.
-              </p>
-              <p className="font-mono tabular-nums shrink-0">
-                B.Tech CSE (CTIS) · 2026–27
-              </p>
-            </div>
-          </div>
-        </footer>
-
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </div>
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </MotionConfig>
   );
 }

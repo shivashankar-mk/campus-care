@@ -1,23 +1,157 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --cc-primary: #0B1F3A;
+  --cc-primary-hover: #13294B;
+  --cc-accent: #2563EB;
+  --cc-bg: #F8FAFC;
+  --cc-surface: #FFFFFF;
+  --cc-border: #E2E8F0;
+  --cc-text: #0F172A;
+  --cc-text-muted: #64748B;
+  --cc-radius-card: 10px;
+  --cc-radius-control: 8px;
+  --cc-radius-pill: 9999px;
+}
+
+.dark {
+  --cc-primary: #0B1F3A;
+  --cc-primary-hover: #13294B;
+  --cc-accent: #3B82F6;
+  --cc-bg: #0B1120;
+  --cc-surface: #111827;
+  --cc-border: #1E293B;
+  --cc-text: #F8FAFC;
+  --cc-text-muted: #94A3B8;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--cc-bg);
+    color: var(--cc-text);
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cc-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .cc-ambient-bg {
+    background-color: var(--cc-bg);
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(37, 99, 235, 0.055), transparent),
+      radial-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px;
+    background-position: 0 0, 0 0;
+  }
+
+  .dark .cc-ambient-bg {
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -8%, rgba(37, 99, 235, 0.14), transparent),
+      radial-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  }
+
+  .cc-glow-card {
+    border-radius: var(--cc-radius-card);
+    transition: transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 190ms ease-out,
+      box-shadow 190ms ease-out,
+      background-color 190ms ease-out;
+  }
+
+  .cc-glow-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(147, 197, 253, 0.9);
+    box-shadow: 0 8px 22px -6px rgba(11, 31, 58, 0.08),
+      0 2px 6px -2px rgba(37, 99, 235, 0.06);
+  }
+
+  .cc-glow-overlay {
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+    background: radial-gradient(
+      260px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(37, 99, 235, 0.065),
+      transparent 72%
+    );
+  }
+
+  .cc-glow-card:hover .cc-glow-overlay {
+    opacity: 1;
+  }
+
+  .cc-card-interactive {
+    border-radius: var(--cc-radius-card);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms ease-out,
+      box-shadow 180ms ease-out,
+      background-color 180ms ease-out;
+  }
+
+  .cc-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px -4px rgb(15 23 42 / 0.07),
+      0 2px 6px -2px rgb(37 99, 235 / 0.05);
+  }
+
+  .cc-btn {
+    border-radius: var(--cc-radius-control);
+    transition: background-color 160ms ease-out,
+      border-color 160ms ease-out,
+      color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      filter 160ms ease-out,
+      transform 120ms ease-out;
+  }
+
+  .cc-btn:hover {
+    filter: brightness(0.98);
+  }
+
+  .cc-btn-primary:hover {
+    box-shadow: 0 4px 14px -2px rgba(29, 78, 216, 0.35);
+  }
+
+  .cc-btn:active {
+    transform: scale(0.98);
+  }
+
+  .cc-arrow {
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .group:hover .cc-arrow {
+    transform: translateX(3px);
+  }
+
+  .cc-input {
+    border-radius: var(--cc-radius-control);
+    transition: border-color 150ms ease-out,
+      background-color 150ms ease-out,
+      box-shadow 150ms ease-out;
   }
 }
 

@@ -23,10 +23,10 @@ export function ToastContainer({
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-lg transition-all duration-200 ${
+          className={`pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-lg border shadow-lg transition-all duration-200 ${
             toast.type === 'success'
-              ? 'bg-[#0B1F3A] text-white border-blue-700'
-              : 'bg-red-950 text-white border-red-700'
+              ? 'bg-[#0B1F3A] text-white border-slate-700'
+              : 'bg-red-950 text-white border-red-800'
           }`}
         >
           {toast.type === 'success' ? (
